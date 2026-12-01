@@ -6,7 +6,7 @@ Discordの指定テキストチャンネルの新着投稿を、ニコニコ動�
 
 ## ダウンロード
 
-[GitHub Releases](https://github.com/kochiyoko/discord-nico-overlay/releases) の **`discord-nico-overlay-v0.1.0-beta.1-windows-x64.zip`** をダウンロードしてください。GitHubが自動生成する `Source code (zip)` は開発者向けで、実行環境を含みません。
+[GitHub Releases](https://github.com/kochiyoko/discord-nico-overlay/releases) の **`discord-nico-overlay-v0.1.0-beta.2-windows-x64.zip`** をダウンロードしてください。GitHubが自動生成する `Source code (zip)` は開発者向けで、実行環境を含みません。
 
 Windows用ZIPにはNode.jsと必要なライブラリを同梱しています。Node.jsの別途インストール、npmコマンドの実行、Botの作成やトークンの入力は不要です。
 
@@ -102,7 +102,7 @@ npm run test:distribution
 
 Node.js 24.22.1の公式アーカイブを取得し、公式SHA-256一覧と照合してから同梱します。ビルド出力は `dist/`、ダウンロードキャッシュは `.cache/` です。設定・実投稿・ブラウザープロファイルは梱包対象に含めません。
 
-GitHub ActionsのReleaseワークフローはタグ `v*` のpushで検証・ZIP作成・**下書きのプレリリース作成**を行います。添付物を確認して公開します。初回タグは `v0.1.0-beta.1` です。
+GitHub ActionsのReleaseワークフローはタグ `v*` のpushで検証・ZIP作成・**下書きのプレリリース作成**を行います。添付物を確認して公開します。初回配布タグは `v0.1.0-beta.2` です。
 
 ## ライセンス
 

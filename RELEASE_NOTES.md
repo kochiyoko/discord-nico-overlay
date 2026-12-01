@@ -1,10 +1,10 @@
-# Discord Nico Overlay v0.1.0-beta.1
+# Discord Nico Overlay v0.1.0-beta.2
 
 Discordのテキストチャンネルの新着チャットを、ニコニコ風の流れるコメントとしてOBSへ表示するWindows用の非公式ツールです。
 
 ## ダウンロードするファイル
 
-**`discord-nico-overlay-v0.1.0-beta.1-windows-x64.zip`** を選んでください。`Source code (zip)` は開発者向けです。
+**`discord-nico-overlay-v0.1.0-beta.2-windows-x64.zip`** を選んでください。`Source code (zip)` は開発者向けです。
 
 Windows 11 x64・Discordデスクトップ版・OBS Studio・EdgeまたはChromeが必要です。Node.jsは同梱済みです。ZIPをすべて展開し、`Start.cmd` で起動してください。
 
