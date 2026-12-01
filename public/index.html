@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Discord Nico — コメントを画面へ</title><link rel="stylesheet" href="/styles.css"></head>
+<body><main class="shell">
+<header><a class="brand" href="/"><span class="brand-mark">≋</span> Discord Nico <span class="local">LOCAL OVERLAY</span></a><span id="status" class="status">未接続</span></header>
+<section class="intro"><div><span class="eyebrow">DISCORD × DANMAKU</span><h1>あの盛り上がりを、<br>配信画面に。</h1><p>Discordの新着チャットが、画面いっぱいに流れる。<br>Streamkitをつないで、いつもの会話をコメントに。</p></div><div class="intro-note"><span>右から左へ、4秒。</span><p>文字幅に応じた速度と、<br>追い付きまで考慮した配置。</p></div></section>
+<div class="workspace">
+<section class="preview-card"><div class="section-heading"><h2><span class="dot"></span>表示プレビュー</h2><span class="muted">サンプルのみ・配信には出ません</span></div>
+<div class="preview-screen"><div class="preview-grid"></div><div class="screen-label">YOUR STREAM<br><small>1920 × 1080 / TRANSPARENT OVERLAY</small></div><iframe id="preview" src="/overlay.html?preview=1" title="コメントの表示プレビュー"></iframe><span class="preview-caption">LIVE COMMENT PREVIEW</span></div>
+<div class="preview-tools"><button id="sample" class="secondary">コメントを流す <span>↗</span></button><button id="burst" class="secondary">弾幕を試す</button><label class="auto"><input id="auto" type="checkbox" checked>自動プレビュー</label></div>
+<form id="test-form" class="test-form"><input id="test-text" aria-label="プレビューするコメント" maxlength="480" placeholder="例：[ue yellow big] ここすき！"><button class="secondary" type="submit">試す</button></form>
+<div class="command-note"><span>コメントの装飾</span><code>[red big] すごい！</code><code>[ue] 上に固定</code><code>[shita cyan] 下に固定</code></div>
+</section>
+<aside class="control-card"><div class="section-heading"><h2>Streamkit接続</h2><span class="step">01</span></div>
+<label for="streamkitUrl">Chat Widget URL</label><input id="streamkitUrl" type="url" autocomplete="off" placeholder="https://streamkit.discord.com/overlay/chat/…">
+<p class="hint">① Discordデスクトップ版を起動<br>② <a href="https://streamkit.discord.com/overlay" target="_blank" rel="noreferrer">Streamkitを開く ↗</a> → Install for OBSで認可<br>③ Chat Widgetでサーバーとチャンネルを選び、URLを貼り付け</p>
+<div class="buttons"><button id="connect" class="primary">保存して接続 <span>→</span></button><button id="disconnect" class="secondary">切断</button></div>
+<p id="detail" class="connection-detail">接続すると専用のChrome / Edgeが開きます。</p>
+<div class="divider"></div><div class="section-heading"><h2>OBSに追加</h2><span class="step">02</span></div>
+<label for="obs-url">ブラウザソースのURL</label><div class="copy-row"><input id="obs-url" readonly><button id="copy" class="secondary">コピー</button></div>
+<p class="hint">ブラウザソースを追加し、URLを貼り付けます。<br>幅1920・高さ1080。映像より上に配置。<br>背景は透明。配信に合わせて位置・大きさを調整できます。</p>
+<div class="live-controls"><button id="pause" class="secondary">表示を一時停止</button><button id="clear" class="danger">全消去</button></div><p id="counts" class="hint">受信 0 · 除外 0</p>
+<div class="divider"></div><button id="shutdown" class="secondary">アプリを終了</button><p class="hint">表示の一時停止では接続は続きます。使い終わったらアプリを終了してください。</p>
+</aside></div>
+<section class="settings-card"><div class="section-heading"><h2>コメントの見え方</h2><span class="muted">設定はプレビューに即反映。「設定を保存」で配信に反映します。</span></div>
+<div class="settings-grid">
+<label>文字サイズ <span><output id="fontSize-out">64</output> px / 1080p</span><input id="fontSize" type="range" min="24" max="120" step="1"></label>
+<label>流れる時間 <span><output id="duration-out">4</output> 秒</span><input id="duration" type="range" min="2" max="15" step="0.5"></label>
+<label>不透明度 <span><output id="opacity-out">1</output></span><input id="opacity" type="range" min="0.1" max="1" step="0.05"></label>
+<label>固定コメントの時間 <span>秒</span><input id="fixedDuration" type="number" min="1" max="15" step="0.5"></label>
+<label>表示の遅延 <span>秒</span><input id="delay" type="number" min="0" max="30" step="0.5"></label>
+<label>同時表示の上限 <span>件</span><input id="maxActive" type="number" min="5" max="200" step="1"></label>
+<label>混雑したとき<select id="overflow"><option value="overlap">弾幕として重ねる</option><option value="drop">空きがなければ表示しない</option></select></label>
+<div class="checks"><label><input id="commands" type="checkbox">装飾コマンドを有効にする</label><label><input id="showNames" type="checkbox">投稿者名を表示する</label><label><input id="ignoreBots" type="checkbox">Botの投稿を表示しない</label><label><input id="showGifs" type="checkbox">GIFを表示する（β）</label></div>
+</div><details><summary>NG設定</summary><div class="ng-grid"><label>非表示にするユーザーID（1行1つ）<textarea id="blockedUsers" rows="4"></textarea></label><label>非表示にする言葉（部分一致・1行1つ）<textarea id="blockedWords" rows="4"></textarea></label></div></details>
+<div class="save-row"><span class="hint">初回の過去ログは非表示。編集で再表示せず、削除は画面にも反映。</span><button id="save" class="primary">設定を保存</button></div>
+</section><footer><span>DISCORD NICO / <span id="version">BETA</span> / 非公式ツール</span><span>プレビューと本番表示は独立しています。</span></footer>
+<p id="notice" role="status" aria-live="polite"></p>
+</main><script type="module" src="/app.mjs"></script></body></html>
