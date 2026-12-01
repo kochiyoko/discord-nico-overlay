@@ -33,7 +33,7 @@ delete env.NODE_OPTIONS;
 let appFolder,runtime;
 const stop=async()=>{if(runtime)await run(runtime,[join(appFolder,'launcher.mjs'),'stop'],{cwd:appFolder,env}).catch(()=>{});};
 try{
-  await run('powershell.exe',['-NoProfile','-Command','Expand-Archive -LiteralPath $env:NICO_TEST_ZIP -DestinationPath $env:NICO_TEST_EXTRACT'],
+  await run('powershell.exe',['-NoProfile','-Command',"$ErrorActionPreference = 'Stop'; Expand-Archive -LiteralPath $env:NICO_TEST_ZIP -DestinationPath $env:NICO_TEST_EXTRACT; if (-not (Get-ChildItem -LiteralPath $env:NICO_TEST_EXTRACT)) { throw 'Archive extraction was empty' }"],
     {env:{...process.env,NICO_TEST_ZIP:zip,NICO_TEST_EXTRACT:extract}});
   const folders=await readdir(extract);assert.equal(folders.length,1);
   appFolder=join(extract,folders[0]);runtime=join(appFolder,'runtime','node.exe');
