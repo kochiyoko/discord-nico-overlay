@@ -1,32 +1,36 @@
 # Discord Nico Overlay v0.1.0-beta.3
 
-**セキュリティ修正版です。β2以前を利用している方は更新してください。**
+**初回公開β版です。** Discordのテキストチャンネルの新着チャットを、ニコニコ風の流れるコメントとしてOBSへ表示するWindows用の非公式ツールです。
 
-## ダウンロードと更新
+## ダウンロード
 
-`discord-nico-overlay-v0.1.0-beta.3-windows-x64.zip` をすべて展開し、`Start.cmd` で起動してください。Windows 11 x64・Discordデスクトップ版・OBS Studio・EdgeまたはChromeが必要です。Node.jsは同梱済みです。`Source code (zip)`は開発者向けです。
+**`discord-nico-overlay-v0.1.0-beta.3-windows-x64.zip`** をダウンロードしてください。Node.jsと必要なライブラリを同梱しています。`Source code (zip)`は開発者向けです。
 
-1. 旧版を終了します。
-2. 新版を別フォルダーに展開し、`Start.cmd`を起動します。既存の設定は引き継ぎます。
-3. **操作画面でOBS用URLをコピーし、OBSのURLを貼り替えてください。** 古い固定URLでは受信できません。
+必要なもの：Windows 11 x64、Discordデスクトップ版、OBS Studio、Microsoft EdgeまたはGoogle Chrome、インターネット接続。
 
-OBS用URLは表示専用の鍵を含みます。他人へは共有しないでください。アプリ終了は操作画面のボタンまたは`Stop.cmd`を使います。
+## はじめて使う
 
-## 修正内容
+1. ZIPをすべて展開し、`Start.cmd`をダブルクリックします。
+2. Discord Streamkitで認可し、表示したいサーバー・テキストチャンネルのChat Widget URLを取得します。
+3. 操作画面へURLを登録して「保存して接続」を押します。
+4. 操作画面のOBS用URLをコピーし、OBSのブラウザソースに設定します。幅1920・高さ1080が目安です。
 
-- 管理用と表示用の認証を分離。匿名アクセスや表示鍵による管理操作を拒否。
-- 認証鍵のWindowsアクセス権を利用者専用に設定。起動コマンドラインに管理鍵を出さない方式へ変更。
-- 管理画面の埋め込み・クリックジャッキングを防止。
-- 同梱Node.jsをセキュリティ修正済み24.23.0へ更新。
-- GIFの容量・解像度・フレーム数・同時読込数などを制限。
-- GitHub ActionsのSHA固定と、ビルド・公開権限の分離。
+OBS用URLは表示専用の鍵を含みます。他人へ共有しないでください。使い終わったら操作画面の「アプリを終了」または`Stop.cmd`で終了します。
 
-詳しい使い方は[README](https://github.com/kochiyoko/discord-nico-overlay#readme)、対策と限界は[SECURITY.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/SECURITY.md)、投稿者向け一覧は[COMMANDS.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/COMMANDS.md)を参照してください。
+## 主な機能
 
-## β版の制限
+- 右から左に流れるコメント、上下固定、文字色・大きさ・書体の装飾
+- 標準・カスタム絵文字、スタンプ、GIF（β）
+- NGワード・ユーザー、Bot除外、表示停止・全消去
+- 過去ログを流さず、新着だけを表示
+- 管理用と表示用の認証分離、設定画面の埋め込み防止、GIFの負荷制限
 
-Streamkit / Discordの変更によって動かなくなる可能性があります。制限を超えるGIF、CORS未対応やリダイレクトを伴う配信元のGIFは表示を拒否する場合があります。GIF表示は設定でオフにできます。
+詳しい使い方は[README](https://github.com/kochiyoko/discord-nico-overlay#readme)、投稿者向け一覧は[COMMANDS.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/COMMANDS.md)、対策と検証範囲は[SECURITY.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/SECURITY.md)を参照してください。
 
-自動検証には実ブラウザーでの認証・埋め込み攻撃・GIF負荷制限・表示確認を含みます。全バージョンのOBS、別OSユーザーでの侵入試験、画像デコーダーの内部などを網羅するものではありません。
+## β版について
+
+Streamkit / Discordの変更によって動かなくなる可能性があります。制限を超えるGIF、CORS未対応やリダイレクトを伴う配信元のGIFは表示できない場合があります。GIF表示は設定でオフにできます。
+
+自動検証には実ブラウザーでの認証・埋め込み攻撃・GIF負荷制限・表示確認を含みます。利用者環境でのOBS実投稿表示や別の実機での初回認可など、未確認の範囲はREADMEに記載しています。
 
 SHA256SUMS.txtでZIPのSHA-256を確認できます。自作部分はMITライセンスです。
