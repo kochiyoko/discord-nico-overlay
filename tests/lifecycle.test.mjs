@@ -4,7 +4,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server.mjs';
-import { applicationPort, dataDirectory } from '../src/runtime.mjs';
+import { applicationPort, dataDirectory, assertRuntime } from '../src/runtime.mjs';
+import { adminState, adminHeaders, eventsUrl } from './client.mjs';
 
 test('ランチャー用の保存先とポートは明示した値を使い、不正なポートを拒否する',()=>{
   assert.equal(applicationPort({}),4173);
@@ -12,6 +13,8 @@ test('ランチャー用の保存先とポートは明示した値を使い、�
   for(const PORT of ['0','-1','65536','abc'])assert.throws(()=>applicationPort({PORT}));
   assert.equal(dataDirectory({NICO_DATA_DIR:'test-settings'}),'test-settings');
   assert.ok(dataDirectory({LOCALAPPDATA:'user-data'}).endsWith(join('user-data','DiscordNicoOverlay')));
+  for(const version of ['24.22.1','24.22.3','22.23.5','25.9.0'])assert.throws(()=>assertRuntime(version));
+  for(const version of ['24.23.0','24.24.0','26.13.1','26.14.0'])assert.doesNotThrow(()=>assertRuntime(version));
 });
 
 test('アプリ識別・GIF設定保存・保護された終了操作とSSE終了',async()=>{
@@ -20,12 +23,12 @@ test('アプリ識別・GIF設定保存・保護された終了操作とSSE終�
     onShutdown:async()=>{requested++;await app.close();}});
   try{
     const health=await(await fetch(app.base+'/api/health')).json();assert.equal(health.app,'discord-nico-overlay');
-    const s=await(await fetch(app.base+'/api/state')).json();
-    const post=(path,data,token=s.csrf)=>fetch(app.base+path,{method:'POST',headers:{'Content-Type':'application/json','X-Overlay-Token':token},body:JSON.stringify(data)});
+    const s=await adminState(app);
+    const post=(path,data,token=s.csrf)=>fetch(app.base+path,{method:'POST',headers:{...adminHeaders(app),'Content-Type':'application/json','X-Overlay-Token':token},body:JSON.stringify(data)});
     assert.equal((await post('/api/shutdown',{},'wrong')).status,403);assert.equal(requested,0);
     assert.equal((await post('/api/config',{...s.config,showGifs:false})).status,200);
-    assert.equal((await(await fetch(app.base+'/api/state')).json()).config.showGifs,false);
-    const response=await fetch(app.base+'/events'),reader=response.body.getReader();await reader.read();
+    assert.equal((await adminState(app)).config.showGifs,false);
+    const response=await fetch(eventsUrl(app)),reader=response.body.getReader();await reader.read();
     assert.equal((await post('/api/shutdown',{})).status,200);
     while(!(await reader.read()).done){}
     assert.equal(requested,1);

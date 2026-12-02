@@ -44,14 +44,16 @@ try{
   for(const file of ['Start.cmd','Stop.cmd','README.md','COMMANDS.md','CHANGELOG.md','LICENSE',
     'licenses/NODE-LICENSE.txt','licenses/PLAYWRIGHT-LICENSE','licenses/PLAYWRIGHT-NOTICE',
     'licenses/PLAYWRIGHT-ThirdPartyNotices.txt','licenses/LOTTIE-LICENSE.md'])assert.ok(files.includes(file),file);
-  assert.equal((await run(runtime,['--version'],{env})).stdout.trim(),'v24.22.1');
+  const expectedNode=(await readFile(join(root,'.node-version'),'utf8')).trim();
+  assert.equal((await run(runtime,['--version'],{env})).stdout.trim(),'v'+expectedNode);
   await run(process.env.ComSpec||'C:\\Windows\\System32\\cmd.exe',['/d','/c','Start.cmd'],{cwd:appFolder,env});
-  const state=async()=>{const r=await fetch(base+'/api/state');assert.equal(r.status,200);return r.json();};
+  const access=JSON.parse(await readFile(join(env.NICO_DATA_DIR,'auth','keys.json'),'utf8'));
+  const state=async()=>{const r=await fetch(base+'/api/state',{headers:{Authorization:`Bearer ${access.admin}`}});assert.equal(r.status,200);return r.json();};
   const initial=await state();assert.equal(initial.version,version);assert.equal(initial.config.streamkitUrl,'');
   assert.equal(initial.status.state,'disconnected');
   await run(process.env.ComSpec||'C:\\Windows\\System32\\cmd.exe',['/d','/c','Start.cmd'],{cwd:appFolder,env});
   assert.equal((await state()).csrf,initial.csrf,'二重起動で別プロセスを作らない');
-  const post=(path,data)=>fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json','X-Overlay-Token':initial.csrf},body:JSON.stringify(data)});
+  const post=(path,data)=>fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${access.admin}`,'Content-Type':'application/json','X-Overlay-Token':initial.csrf},body:JSON.stringify(data)});
   assert.equal((await post('/api/config',{...initial.config,fontSize:84,showGifs:false})).status,200);
   const persisted=JSON.parse(await readFile(join(env.NICO_DATA_DIR,'config.json'),'utf8'));assert.equal(persisted.fontSize,84);
   await run(process.env.ComSpec||'C:\\Windows\\System32\\cmd.exe',['/d','/c','Stop.cmd'],{cwd:appFolder,env});
@@ -59,6 +61,13 @@ try{
   await run(runtime,[join(appFolder,'launcher.mjs'),'start','--no-open'],{cwd:appFolder,env});
   assert.equal((await state()).config.fontSize,84);assert.equal((await state()).config.showGifs,false);
   await stop();
+  let sawSecret=false;
+  const fake=http.createServer(async(req,res)=>{if(req.headers.authorization)sawSecret=true;res.setHeader('Content-Type','application/json');res.end(JSON.stringify({app:'discord-nico-overlay',accessVersion:1,proof:'f'.repeat(64)}));});
+  await new Promise(r=>fake.listen(port,'127.0.0.1',r));
+  try{
+    for(const command of ['start','stop'])await assert.rejects(run(runtime,[join(appFolder,'launcher.mjs'),command,'--no-open'],{cwd:appFolder,env}));
+    assert.equal(sawSecret,false,'偽のアプリ識別応答へ管理用の鍵を渡さない');
+  }finally{await new Promise(r=>fake.close(r));}
   const other=http.createServer((req,res)=>{res.writeHead(404);res.end('another app');});
   await new Promise(r=>other.listen(port,'127.0.0.1',r));
   try{

@@ -1,30 +1,32 @@
-# Discord Nico Overlay v0.1.0-beta.2
+# Discord Nico Overlay v0.1.0-beta.3
 
-Discordのテキストチャンネルの新着チャットを、ニコニコ風の流れるコメントとしてOBSへ表示するWindows用の非公式ツールです。
+**セキュリティ修正版です。β2以前を利用している方は更新してください。**
 
-## ダウンロードするファイル
+## ダウンロードと更新
 
-**`discord-nico-overlay-v0.1.0-beta.2-windows-x64.zip`** を選んでください。`Source code (zip)` は開発者向けです。
+`discord-nico-overlay-v0.1.0-beta.3-windows-x64.zip` をすべて展開し、`Start.cmd` で起動してください。Windows 11 x64・Discordデスクトップ版・OBS Studio・EdgeまたはChromeが必要です。Node.jsは同梱済みです。`Source code (zip)`は開発者向けです。
 
-Windows 11 x64・Discordデスクトップ版・OBS Studio・EdgeまたはChromeが必要です。Node.jsは同梱済みです。ZIPをすべて展開し、`Start.cmd` で起動してください。
+1. 旧版を終了します。
+2. 新版を別フォルダーに展開し、`Start.cmd`を起動します。既存の設定は引き継ぎます。
+3. **操作画面でOBS用URLをコピーし、OBSのURLを貼り替えてください。** 古い固定URLでは受信できません。
 
-操作画面に自分のStreamkit Chat Widget URLを登録し、表示されたOBS用URLをブラウザソースへ貼り付けます。使い終わったら操作画面の「アプリを終了」または `Stop.cmd` を使います。
+OBS用URLは表示専用の鍵を含みます。他人へは共有しないでください。アプリ終了は操作画面のボタンまたは`Stop.cmd`を使います。
 
-## 主な機能
+## 修正内容
 
-- 流れるコメント、上下固定、文字色・大きさ・書体の装飾
-- 標準・カスタム絵文字、スタンプ、GIF（β）
-- NGワード・ユーザー、Bot除外、停止・全消去
-- 過去ログを流さず、新着だけを表示
+- 管理用と表示用の認証を分離。匿名アクセスや表示鍵による管理操作を拒否。
+- 認証鍵のWindowsアクセス権を利用者専用に設定。起動コマンドラインに管理鍵を出さない方式へ変更。
+- 管理画面の埋め込み・クリックジャッキングを防止。
+- 同梱Node.jsをセキュリティ修正済み24.23.0へ更新。
+- GIFの容量・解像度・フレーム数・同時読込数などを制限。
+- GitHub ActionsのSHA固定と、ビルド・公開権限の分離。
 
-詳しい使い方は [README](https://github.com/kochiyoko/discord-nico-overlay#readme)、投稿者向け一覧は [COMMANDS.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/COMMANDS.md)、変更履歴は [CHANGELOG.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/CHANGELOG.md) を参照してください。
+詳しい使い方は[README](https://github.com/kochiyoko/discord-nico-overlay#readme)、対策と限界は[SECURITY.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/SECURITY.md)、投稿者向け一覧は[COMMANDS.md](https://github.com/kochiyoko/discord-nico-overlay/blob/main/COMMANDS.md)を参照してください。
 
-## β版について
+## β版の制限
 
-Streamkit / Discordの変更によって動かなくなる可能性があります。GIFの取得失敗やプレビューの遅れが発生する場合は、設定でGIF表示をオフにできます。GIFのファイル名修正後のユーザー環境のOBS実投稿表示と、別の実機での初回Discord認可は未確認です。
+Streamkit / Discordの変更によって動かなくなる可能性があります。制限を超えるGIF、CORS未対応やリダイレクトを伴う配信元のGIFは表示を拒否する場合があります。GIF表示は設定でオフにできます。
+
+自動検証には実ブラウザーでの認証・埋め込み攻撃・GIF負荷制限・表示確認を含みます。全バージョンのOBS、別OSユーザーでの侵入試験、画像デコーダーの内部などを網羅するものではありません。
 
 SHA256SUMS.txtでZIPのSHA-256を確認できます。自作部分はMITライセンスです。
-
-## 検証
-
-29件の単体・通信テスト、通常画面・絵文字/スタンプ・GIFのブラウザーテストを通過。配布ZIPを日本語・空白を含むフォルダーに展開し、PATH上にNode.jsがない状態でStart/Stop.cmd、二重起動、設定保存・再起動、別アプリとのポート競合を検証済みです。実際のDiscord本文や画像を配布物に含めていません。

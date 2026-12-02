@@ -3,18 +3,19 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { spawn } from 'node:child_process';
 import { DEFAULTS, validateConfig } from './src/config.mjs';
 import { StreamkitBridge } from './src/bridge.mjs';
 import { normalizeMessage } from './src/rpc.mjs';
 import { gifUrl } from './public/gif.mjs';
-import { APP_ID, dataDirectory } from './src/runtime.mjs';
-const CLIENT_VERSION=5;
+import { APP_ID, dataDirectory, assertRuntime } from './src/runtime.mjs';
+import { ACCESS_VERSION, loadAccess, bearer, sameKey, validKey, healthProof } from './src/access.mjs';
+const CLIENT_VERSION=6;
 const { version } = JSON.parse(await readFile(new URL('./package.json',import.meta.url),'utf8'));
 
 export async function createApp({port=Number(process.env.PORT || 4173),configPath,bridgeFactory,onShutdown}={}) {
   const root=dirname(fileURLToPath(import.meta.url));
   const file=configPath || join(dataDirectory(),'config.json');
+  const access=await loadAccess(join(dirname(file),'auth'));
   let config={...DEFAULTS};
   try {config=validateConfig(JSON.parse(await readFile(file,'utf8')));} catch(error) {
     if(error.code!=='ENOENT')console.warn('設定ファイルを読み込めません。初期設定で起動します。');
@@ -23,7 +24,10 @@ export async function createApp({port=Number(process.env.PORT || 4173),configPat
   const csrf=randomBytes(24).toString('hex');
   let status={state:'disconnected',detail:'Streamkitに接続してください',channelName:''},received=0,filtered=0;
   const broadcast=data=>{
-    const frame=`event: overlay\ndata: ${JSON.stringify(data)}\n\n`;
+    if(data.type==='status')return;
+    const display=data.type==='config'?{type:'config',config:displayConfig(data.config),clientVersion:CLIENT_VERSION}
+      :['comment','enrich'].includes(data.type)?{type:data.type,message:displayMessage(data.message,config.showNames)}:data;
+    const frame=`event: overlay\ndata: ${JSON.stringify(display)}\n\n`;
     for(const response of clients)if(!response.write(frame)){response.destroy();clients.delete(response);}
   };
   const setStatus=value=>{status={...status,...value};bridge.markConnected?.(status.state==='connected');broadcast({type:'status',status});};
@@ -47,25 +51,35 @@ export async function createApp({port=Number(process.env.PORT || 4173),configPat
     ['/overlay.html','overlay.html'],['/renderer.mjs','renderer.mjs'],['/engine.mjs','engine.mjs'],
     ['/media.mjs','media.mjs'],['/media-dom.mjs','media-dom.mjs'],
     ['/gif.mjs','gif.mjs'],
+    ['/access.mjs','access.mjs'],
   ]);
   let base;
   const server=http.createServer(async(req,res)=>{
     res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin');
+    res.setHeader('X-Frame-Options',req.url?.split('?')[0]==='/overlay.html'?'SAMEORIGIN':'DENY');
     const json=(data,code=200)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
     try {
       if(req.headers.host!==new URL(base).host){json({error:'invalid host'},403);return;}
       if(req.headers.origin && req.headers.origin!==base){json({error:'invalid origin'},403);return;}
-      const path=new URL(req.url,base).pathname;
-      if(req.method==='GET' && path==='/api/health'){json({app:APP_ID,version});return;}
-      if(req.method==='GET' && path==='/api/state'){json({app:APP_ID,version,config,status,received,filtered,viewers:clients.size,csrf,base,diagnostics:bridge.diagnostics || {},renderers:[...renderers.values()]});return;}
+      const parsedUrl=new URL(req.url,base),path=parsedUrl.pathname;
+      if(req.method==='GET' && path==='/api/health'){
+        const challenge=parsedUrl.searchParams.get('challenge');
+        json({app:APP_ID,version,accessVersion:ACCESS_VERSION,...(validKey(challenge)?{proof:healthProof(access.admin,challenge,base)}:{})});return;
+      }
+      const token=bearer(req),admin=sameKey(token,access.admin),viewer=sameKey(token,access.viewer);
+      if((path.startsWith('/api/')&&path!=='/api/render-report'&&!admin)||
+        (path==='/api/render-report'&&!viewer)) {json({error:'認証が必要です。Start.cmdから操作画面を開いてください。'},401);return;}
+      if(req.method==='GET' && path==='/api/state'){json({app:APP_ID,version,config,status,received,filtered,viewers:clients.size,csrf,base,overlayUrl:`${base}/overlay.html#view=${access.viewer}`,diagnostics:bridge.diagnostics || {},renderers:[...renderers.values()]});return;}
       if(req.method==='GET' && path==='/events'){
+        if(!sameKey(parsedUrl.searchParams.get('access'),access.viewer)){json({error:'表示用の認証が必要です。'},401);return;}
         if(clients.size>=32){json({error:'Too many viewers'},429);return;}
         res.writeHead(200,{'Content-Type':'text/event-stream','Connection':'keep-alive','X-Accel-Buffering':'no'});
-        res.write(`event: overlay\ndata: ${JSON.stringify({type:'config',config,clientVersion:CLIENT_VERSION})}\n\n`);
-        const query=new URL(req.url,base).searchParams,viewer=query.get('viewer');
-        if(viewer&&/^[a-f0-9-]{36}$/i.test(viewer))renderers.set(viewer,{client:Number(query.get('client'))||0,obs:/OBS/i.test(req.headers['user-agent']||''),shown:0,gifs:0,gifLoaded:0,gifFailed:0,urlText:0});
-        clients.add(res);req.on('close',()=>{clients.delete(res);if(viewer)renderers.delete(viewer);});return;
+        res.write(`event: overlay\ndata: ${JSON.stringify({type:'config',config:displayConfig(config),clientVersion:CLIENT_VERSION})}\n\n`);
+        const query=parsedUrl.searchParams,viewerId=query.get('viewer');
+        if(viewerId&&/^[a-f0-9-]{36}$/i.test(viewerId))renderers.set(viewerId,{client:Number(query.get('client'))||0,obs:/OBS/i.test(req.headers['user-agent']||''),shown:0,gifs:0,gifLoaded:0,gifFailed:0,urlText:0});
+        clients.add(res);req.on('close',()=>{clients.delete(res);if(viewerId)renderers.delete(viewerId);});return;
       }
       if(req.method==='POST' && path==='/api/render-report'){
         let body='';for await(const chunk of req){body+=chunk;if(body.length>2048){json({error:'too large'},413);return;}}
@@ -113,7 +127,7 @@ export async function createApp({port=Number(process.env.PORT || 4173),configPat
       if(req.method==='GET' && staticFiles.has(path)){
         const name=staticFiles.get(path),content=await readFile(join(root,'public',name));
         const gifSources='https://cdn.discordapp.com/attachments/ https://media.discordapp.net/attachments/ https://images-ext-1.discordapp.net/external/ https://images-ext-2.discordapp.net/external/ https://media.tenor.com https://c.tenor.com https://media.giphy.com https://media0.giphy.com https://media1.giphy.com https://media2.giphy.com https://media3.giphy.com https://media4.giphy.com';
-        res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cdn.discordapp.com/stickers/; frame-src 'self'; img-src 'self' data: https://cdn.discordapp.com/emojis/ https://cdn.discordapp.com/stickers/ https://media.discordapp.net/stickers/ ${gifSources}; media-src ${gifSources}; base-uri 'none'; form-action 'none'`);
+        res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cdn.discordapp.com/stickers/ ${gifSources}; frame-src 'self'; frame-ancestors ${path==='/overlay.html'?"'self'":"'none'"}; img-src 'self' data: blob: https://cdn.discordapp.com/emojis/ https://cdn.discordapp.com/stickers/ https://media.discordapp.net/stickers/ ${gifSources}; media-src blob:; base-uri 'none'; form-action 'none'`);
         res.writeHead(200,{'Content-Type':name.endsWith('.html')?'text/html; charset=utf-8':name.endsWith('.css')?'text/css; charset=utf-8':'text/javascript; charset=utf-8'});res.end(content);return;
       }
       json({error:'not found'},404);
@@ -123,17 +137,22 @@ export async function createApp({port=Number(process.env.PORT || 4173),configPat
   base=`http://127.0.0.1:${server.address().port}`;
   const heartbeat=setInterval(()=>{for(const client of clients)client.write(': heartbeat\n\n');},15000);heartbeat.unref();
   let closing;
-  return {base,server,ingest,close(){return closing ||= (async()=>{clearInterval(heartbeat);await bridge.disconnect(false);for(const c of clients)c.end();await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});})();}};
+  return {base,server,ingest,adminUrl:`${base}/#admin=${access.admin}`,overlayUrl:`${base}/overlay.html#view=${access.viewer}`,close(){return closing ||= (async()=>{clearInterval(heartbeat);await bridge.disconnect(false);for(const c of clients)c.end();await new Promise(resolve=>{server.close(resolve);server.closeIdleConnections();});})();}};
 }
 
 if(process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
+  try{assertRuntime();}catch(error){console.error(error.message);process.exit(1);}
   const shutdown=async()=>{await app.close();process.exit(0);};
   const app=await createApp({onShutdown:shutdown});
-  console.log(`Discord Nico Overlay: ${app.base}\nOBS URL: ${app.base}/overlay.html\n終了: Ctrl+C`);
-  if(process.argv.includes('--open') && process.platform==='win32') {
-    const opener=spawn('rundll32.exe',['url.dll,FileProtocolHandler',app.base],{windowsHide:true,stdio:'ignore'});
-    opener.on('error',()=>console.log(`操作画面をブラウザーで開いてください: ${app.base}`));
-    opener.unref();
-  }
+  console.log(`Discord Nico Overlay: ${app.base}\n操作画面はStart.cmdから開いてください。\n終了: Ctrl+C`);
   for(const signal of ['SIGINT','SIGTERM'])process.on(signal,shutdown);
+}
+
+export function displayConfig(config){
+  const keys=['fontSize','duration','fixedDuration','opacity','maxActive','overflow','commands','showNames','showGifs','enabled','delay'];
+  return Object.fromEntries(keys.map(k=>[k,config[k]]));
+}
+function displayMessage(m,names){
+  const {id,text,runs,stickers,gifs}=m;
+  return {id,text,runs,stickers,gifs,...(names?{name:m.name}:{})};
 }

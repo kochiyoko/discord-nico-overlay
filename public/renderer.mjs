@@ -2,7 +2,9 @@ import { Layout, parseComment, RATIOS } from './engine.mjs';
 import { richBody, splitRichText, stickerAsset } from './media.mjs';
 import { appendAsset } from './media-dom.mjs';
 import { gifAsset, messageGifs, stripGifLinks } from './gif.mjs';
-const CLIENT_VERSION=5;
+import { sessionKey } from './access.mjs';
+const CLIENT_VERSION=6;
+const viewKey=sessionKey('view');
 const viewerId=crypto.randomUUID();
 const health={shown:0,gifs:0,gifLoaded:0,gifFailed:0,urlText:0};
 const stage=document.querySelector('#stage'), diagnostic=document.querySelector('#diagnostic');
@@ -82,17 +84,17 @@ function receive(data){
   }
 }
 function connect(){
-  source=new EventSource(`/events?viewer=${viewerId}&client=${CLIENT_VERSION}`);
+  source=new EventSource(`/events?access=${encodeURIComponent(viewKey)}&viewer=${viewerId}&client=${CLIENT_VERSION}`);
   source.addEventListener('overlay',event=>receive(JSON.parse(event.data)));
   source.onopen=()=>{reconnecting=false;};
   source.onerror=()=>{reconnecting=true;clear();};
 }
-if(!preview){
+if(!preview&&viewKey){
   connect();
-  setInterval(()=>fetch('/api/render-report',{method:'POST',headers:{'Content-Type':'application/json'},
+  setInterval(()=>fetch('/api/render-report',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${viewKey}`},
     body:JSON.stringify({viewer:viewerId,...health})}).catch(()=>{}),1500);
 }
-else {
+else if(preview){
   // プレビューは配信と独立。サンプルをOBSへ送らない。
   addEventListener('message',event=>{
     if(event.origin!==location.origin || event.source!==parent)return;

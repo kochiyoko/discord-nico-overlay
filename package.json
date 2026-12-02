@@ -1,6 +1,6 @@
 {
   "name": "discord-nico-overlay",
-  "version": "0.1.0-beta.2",
+  "version": "0.1.0-beta.3",
   "private": true,
   "license": "MIT",
   "author": "kochiyoko",
@@ -8,7 +8,7 @@
   "type": "module",
   "description": "Discord Streamkit Chat をOBSへニコニコ風に表示するローカルツール",
   "engines": {
-    "node": ">=22"
+    "node": "^24.23.0 || ^26.13.1"
   },
   "scripts": {
     "start": "node launcher.mjs start",
@@ -19,6 +19,7 @@
     "test:browser": "node tests/browser-check.mjs",
     "test:media": "node tests/media-browser-check.mjs",
     "test:gif": "node tests/gif-browser-check.mjs",
+    "test:security": "node tests/security-browser-check.mjs && node tests/gif-security-check.mjs",
     "test:distribution": "node tests/distribution-check.mjs"
   },
   "dependencies": {

@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { createApp } from '../server.mjs';
 import { browserPath } from '../src/bridge.mjs';
 import { normalizeMessage } from '../src/rpc.mjs';
+import { overlayUrl } from './client.mjs';
 
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j6S8AAAAASUVORK5CYII=','base64');
 const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
@@ -26,7 +27,7 @@ try{
   });
   await context.route('https://media.discordapp.net/**',route=>{requests.push(route.request().url());return route.fulfill({status:200,contentType:'image/gif',body:gif});});
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(app.base+'/overlay.html?debug=1');
+  await page.goto(overlayUrl(app,'debug=1'));
   await page.waitForFunction(()=>typeof window.lottie?.loadAnimation==='function');
   await page.waitForTimeout(300);
   const emit=(id,content,extra={})=>app.ingest({type:'comment',message:normalizeMessage({id,content,author:{id:'test'},...extra})});

@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import { createApp } from '../server.mjs';
 import { browserPath } from '../src/bridge.mjs';
 import { normalizeMessage } from '../src/rpc.mjs';
+import { adminState, adminHeaders } from './client.mjs';
 
 const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
 const video=await readFile(new URL('./fixtures/gif-video.mp4',import.meta.url));
@@ -15,10 +16,11 @@ const browser=await chromium.launch({executablePath:browserPath(),headless:true,
 const errors=[];
 try{
   const context=await browser.newContext({viewport:{width:1350,height:759}});
-  await context.route('https://cdn.discordapp.com/attachments/**',r=>r.fulfill({status:200,contentType:'image/gif',body:gif}));
-  await context.route('https://media.tenor.com/**',r=>r.fulfill({status:200,contentType:'video/mp4',body:video}));
+  const requested=[];
+  await context.route('https://cdn.discordapp.com/attachments/**',r=>{requested.push(r.request().url());return r.fulfill({status:200,contentType:'image/gif',headers:{'Access-Control-Allow-Origin':'*'},body:gif});});
+  await context.route('https://media.tenor.com/**',r=>r.fulfill({status:200,contentType:'video/mp4',headers:{'Access-Control-Allow-Origin':'*'},body:video}));
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(app.base+'/overlay.html?v=3');await page.waitForTimeout(300);
+  await page.goto(app.overlayUrl);await page.waitForTimeout(300);
   const base={author:{id:'tester'}};
   app.ingest({type:'comment',message:normalizeMessage({...base,id:'upload',content:'',attachments:[{
     id:'file',filename:'test.gif',url:'https://cdn.discordapp.com/attachments/123456789012345678/223456789012345678/test.gif',width:300,height:150}]})});
@@ -54,16 +56,17 @@ try{
     const n=page.locator(`[data-id="${id}"]`);
     await n.locator('.gif-token.media-loaded img').waitFor();
     assert.equal(await n.evaluate(n=>[...n.childNodes].filter(c=>c.nodeType===Node.TEXT_NODE).map(c=>c.textContent).join('')),id==='caption'?'説明 ':'');
-    assert.equal(await n.locator('img').getAttribute('src'),labeledUrl,'署名を保持して画像を読み込む');
+    assert.ok((await n.locator('img').getAttribute('src')).startsWith('blob:'));
+    assert.ok(requested.includes(labeledUrl),'署名を保持して画像を取得する');
     assert.ok(!(await n.innerText()).includes('.gif'),'ファイル名を表示しない');
   }
   app.ingest({type:'delete',id:'picker'});await movie.waitFor({state:'detached'});
-  const s=await(await fetch(app.base+'/api/state')).json();
-  await fetch(app.base+'/api/config',{method:'POST',headers:{'Content-Type':'application/json','X-Overlay-Token':s.csrf},body:JSON.stringify({...s.config,delay:1})});
+  const s=await adminState(app);
+  await fetch(app.base+'/api/config',{method:'POST',headers:{...adminHeaders(app),'Content-Type':'application/json','X-Overlay-Token':s.csrf},body:JSON.stringify({...s.config,delay:1})});
   app.ingest({type:'comment',message:normalizeMessage({...base,id:'pending',content:link})});
   app.ingest({type:'enrich',message:normalizeMessage({...base,id:'pending',content:link,embeds:[{type:'gifv',url:link,video:{url:'https://media.tenor.com/fixture/tenor.mp4'}}]})});
   await page.locator('[data-id="pending"] video').waitFor();
-  await fetch(app.base+'/api/config',{method:'POST',headers:{'Content-Type':'application/json','X-Overlay-Token':s.csrf},body:JSON.stringify({...s.config,delay:0,showGifs:false})});
+  await fetch(app.base+'/api/config',{method:'POST',headers:{...adminHeaders(app),'Content-Type':'application/json','X-Overlay-Token':s.csrf},body:JSON.stringify({...s.config,delay:0,showGifs:false})});
   app.ingest({type:'comment',message:normalizeMessage({...base,id:'gif-disabled',content:'説明 '+link,embeds:[{type:'gifv',url:link,video:{url:'https://media.tenor.com/fixture/tenor.mp4'}}]})});
   await page.locator('[data-id="gif-disabled"]').waitFor();
   assert.equal(await page.locator('[data-id="gif-disabled"]').innerText(),'説明 ');

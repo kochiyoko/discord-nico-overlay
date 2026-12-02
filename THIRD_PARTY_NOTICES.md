@@ -4,7 +4,7 @@ The application's MIT license does not replace third-party licenses.
 
 | Component | Version | License and upstream |
 | --- | --- | --- |
-| Node.js (Windows runtime) | 24.22.1 | MIT and bundled third-party notices: https://github.com/nodejs/node/blob/v24.22.1/LICENSE |
+| Node.js (Windows runtime) | 24.23.0 | MIT and bundled third-party notices: https://github.com/nodejs/node/blob/v24.23.0/LICENSE |
 | playwright-core | 1.65.1 | Apache-2.0 and bundled third-party notices: https://github.com/microsoft/playwright |
 | lottie-web | 5.13.0 | MIT: https://github.com/airbnb/lottie-web |
 

@@ -1,11 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { gifAsset, messageGifs } from '../public/gif.mjs';
+import { gifAsset, messageGifs, validateGifBytes, GIF_LIMITS } from '../public/gif.mjs';
 import { normalizeMessage, RpcReader } from '../src/rpc.mjs';
 const id='123456789012345678',channel='223456789012345678';
 const url='https://cdn.discordapp.com/attachments/123456789012345678/223456789012345678/test.gif?ex=123&hm=test';
 const link='https://tenor.com/view/test-gif-1234';
 const embed={type:'gifv',url:link,video:{url:'https://media.tenor.com/fixture/tenor.mp4',width:320,height:180}};
+
+test('GIFの実ヘッダー・フレーム数・論理キャンバスの総画素量に上限を設ける',()=>{
+  const gif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+  assert.deepEqual(validateGifBytes(gif),{width:1,height:1,frames:1});
+  assert.throws(()=>validateGifBytes(Buffer.from('<svg onload="alert(1)"/>')));
+  const huge=Buffer.from(gif);huge[6]=0;huge[7]=32;assert.throws(()=>validateGifBytes(huge));
+  const start=gif.indexOf(0x2c,13),frame=gif.subarray(start,-1);
+  assert.throws(()=>validateGifBytes(Buffer.concat([gif.subarray(0,start),...Array.from({length:GIF_LIMITS.frames+1},()=>frame),Buffer.from([0x3b])])));
+  const canvas=Buffer.from(gif.subarray(0,start));canvas[6]=0;canvas[7]=8;canvas[8]=0;canvas[9]=4;
+  assert.throws(()=>validateGifBytes(Buffer.concat([canvas,...Array.from({length:16},()=>frame),Buffer.from([0x3b])])),'小さな差分フレームでも大きな論理キャンバスを予算計算する');
+  assert.equal(gifAsset({id:'large',src:url,size:GIF_LIMITS.bytes+1}),null);
+});
 
 test('添付GIF・GIFのみの投稿・GIFピッカーの無音動画形式を認識する',()=>{
   const a=normalizeMessage({id,content:'',attachments:[{id:'file',filename:'test.gif',content_type:'image/gif',url,width:320,height:180}]});

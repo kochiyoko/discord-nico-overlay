@@ -1,5 +1,27 @@
 // Discord添付とGIFプロバイダーのメディアURLのみを受け付ける。
 // signed CDN URLを含むため、URLをログへ出さない。
+export const GIF_LIMITS=Object.freeze({bytes:12*1024*1024,dimension:2048,pixels:2_097_152,frames:300,
+  framePixels:32_000_000,visible:8,loading:6,timeoutMs:5000,videoSeconds:30});
+
+export function validateGifBytes(bytes){
+  if(bytes.length>GIF_LIMITS.bytes||bytes.length<14||!['GIF87a','GIF89a'].includes(String.fromCharCode(...bytes.subarray(0,6))))throw new Error('invalid GIF');
+  const word=at=>bytes[at]|bytes[at+1]<<8,w=word(6),h=word(8);
+  const dimensions=(w,h)=>w>0&&h>0&&w<=GIF_LIMITS.dimension&&h<=GIF_LIMITS.dimension&&w*h<=GIF_LIMITS.pixels;
+  if(!dimensions(w,h))throw new Error('GIF dimensions');
+  let i=13+(bytes[10]&128?3*2**((bytes[10]&7)+1):0),frames=0,pixels=0;
+  const blocks=()=>{for(;;){if(i>=bytes.length)throw new Error('truncated GIF');const n=bytes[i++];if(!n)return;i+=n;if(i>bytes.length)throw new Error('truncated GIF');}};
+  while(i<bytes.length){
+    const tag=bytes[i++];
+    if(tag===0x3b){if(!frames)throw new Error('empty GIF');return {width:w,height:h,frames};}
+    if(tag===0x21){i++;blocks();continue;}
+    if(tag!==0x2c||i+9>bytes.length)throw new Error('invalid GIF block');
+    const x=word(i),y=word(i+2),fw=word(i+4),fh=word(i+6),packed=bytes[i+8];i+=9;
+    if(!dimensions(fw,fh)||x+fw>w||y+fh>h||++frames>GIF_LIMITS.frames||(pixels+=w*h)>GIF_LIMITS.framePixels)throw new Error('GIF frame budget');
+    if(packed&128)i+=3*2**((packed&7)+1);
+    i++;blocks();
+  }
+  throw new Error('truncated GIF');
+}
 export function gifUrl(value, playback = 'image') {
   try {
     const url = new URL(value);
@@ -20,6 +42,7 @@ export function gifAsset(item) {
   const src = gifUrl(item.src, playback);
   if (!src) return null;
   const width = Number(item.width), height = Number(item.height);
+  if((Number(item.size)>GIF_LIMITS.bytes)||(width>GIF_LIMITS.dimension)||(height>GIF_LIMITS.dimension)||(width*height>GIF_LIMITS.pixels))return null;
   const ratio = width > 0 && height > 0 ? width / height : Number(item.ratio) || 1.5;
   return { type: 'gif', id: item.id.slice(0, 100), src, playback,
     alt: 'GIF', ratio: Math.max(.4, Math.min(2.4, ratio)),
@@ -70,7 +93,7 @@ export function messageGifs(message) {
     if (a.spoiler || a.is_spoiler || String(a.filename || '').startsWith('SPOILER_')) continue;
     if (a.content_type && a.content_type !== 'image/gif') continue;
     const src = [a.url, a.proxy_url].map(u => gifUrl(u)).find(Boolean);
-    if (src) add({ id: `attachment-${a.id || gifs.length}`, src, width: a.width, height: a.height, alt: a.filename || 'GIF' });
+    if (src) add({ id: `attachment-${a.id || gifs.length}`, src, width: a.width, height: a.height, size:a.size, alt: a.filename || 'GIF' });
   }
   for (const [index, e] of (Array.isArray(message.embeds) ? message.embeds : []).slice(0, 10).entries()) {
     if (e.url && hidden.some(text => text.includes(e.url))) continue;

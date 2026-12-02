@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createApp } from '../server.mjs';
 import { browserPath } from '../src/bridge.mjs';
+import { adminState, adminHeaders, overlayUrl } from './client.mjs';
 
 const dir=await mkdtemp(join(tmpdir(),'nico-browser-test-'));
 const app=await createApp({port:0,configPath:join(dir,'settings.json'),bridgeFactory:()=>({connect:async()=>{},disconnect:async()=>{}})});
@@ -14,7 +15,7 @@ await mkdir('test-results',{recursive:true});
 try {
   const context=await browser.newContext({viewport:{width:1440,height:1200},deviceScaleFactor:1});
   context.on('page',page=>page.on('pageerror',error=>errors.push(error.message)));
-  const page=await context.newPage();await page.goto(app.base);
+  const page=await context.newPage();await page.goto(app.adminUrl);
   await page.locator('#obs-url').waitFor();
   await page.waitForFunction(()=>document.querySelector('#obs-url').value.startsWith('http://'));
   assert.equal(await page.locator('h1').innerText(),'あの盛り上がりを、\n配信画面に。');
@@ -27,7 +28,7 @@ try {
   assert.equal(fixed.color,'rgb(255, 255, 0)');assert.ok(fixed.top<300,'上固定は上側に配置される');
   await page.screenshot({path:'test-results/control-desktop.png',fullPage:true});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-  const overlay=await context.newPage();await overlay.goto(app.base+'/overlay.html?debug=1');
+  const overlay=await context.newPage();await overlay.goto(overlayUrl(app,'debug=1'));
   await overlay.waitForFunction(()=>document.querySelector('#diagnostic').textContent.includes('OVERLAY'));
   assert.equal(await overlay.locator('.comment').count(),0,'プレビューが本番へ混入しない');
   assert.equal(await overlay.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgba(0, 0, 0, 0)');
@@ -46,8 +47,8 @@ try {
   await overlay.screenshot({path:'test-results/overlay-main-screen.png',omitBackground:true});
   await overlay.locator('[data-id="scroll"]').waitFor({state:'detached',timeout:6000});
   await overlay.locator('[data-id="fixed"]').waitFor({state:'detached',timeout:6000});
-  const config=(await(await fetch(app.base+'/api/state')).json());
-  const save=async changes=>fetch(app.base+'/api/config',{method:'POST',headers:{'Content-Type':'application/json','X-Overlay-Token':config.csrf},body:JSON.stringify({...config.config,...changes})});
+  const config=await adminState(app);
+  const save=async changes=>fetch(app.base+'/api/config',{method:'POST',headers:{...adminHeaders(app),'Content-Type':'application/json','X-Overlay-Token':config.csrf},body:JSON.stringify({...config.config,...changes})});
   await save({delay:2});inject('cancel-delayed','表示前に削除');app.ingest({type:'delete',id:'cancel-delayed'});
   await overlay.waitForTimeout(2200);assert.equal(await overlay.locator('[data-id="cancel-delayed"]').count(),0);
   await save({delay:0,maxActive:20});
